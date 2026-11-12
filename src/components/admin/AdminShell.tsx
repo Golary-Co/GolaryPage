@@ -5,7 +5,7 @@ import logo from "@/assets/logo-golary.png";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Boxes, ExternalLink, LayoutDashboard, LogOut, Menu, Package, Receipt, RotateCcw, X } from "lucide-react";
+import { Boxes, ExternalLink, Images, LayoutDashboard, LogOut, Menu, Package, Receipt, RotateCcw, X } from "lucide-react";
 import { demoLogout, demoSession } from "@/lib/admin/demo-auth";
 import { useAdmin } from "@/context/AdminStore";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -16,6 +16,7 @@ const nav = [
   { href: "/admin/ventas", label: "Ventas", icon: Receipt },
   { href: "/admin/productos", label: "Productos", icon: Package },
   { href: "/admin/inventario", label: "Inventario", icon: Boxes },
+  { href: "/admin/contenido", label: "Contenido", icon: Images },
 ];
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
@@ -24,7 +25,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const { ready, resetDemo } = useAdmin();
   const [user, setUser] = useState<{ name: string; email: string } | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
-  const isLogin = pathname === "/admin/login";
+  // Con trailingSlash:true (ver next.config.ts) usePathname() devuelve "/admin/login/" con slash final.
+  const isLogin = pathname === "/admin/login" || pathname === "/admin/login/";
 
   useEffect(() => {
     const s = demoSession();

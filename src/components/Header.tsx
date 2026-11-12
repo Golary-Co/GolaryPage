@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { MapPin, Menu, Search, ShoppingCart, User, X, ChevronRight, Facebook, Instagram, Youtube, Sparkles } from "lucide-react";
 import { categories } from "@/lib/products";
 import { useCart } from "@/context/CartContext";
-import { STORE, formatCOP } from "@/lib/config";
+import { STORE, SOCIAL_LINKS, formatCOP } from "@/lib/config";
 import ThemeToggle from "./ThemeToggle";
 
 const promos = [
@@ -17,12 +17,11 @@ const promos = [
   "¿Club, escuela o colegio? Pregunta por precios al por mayor",
 ];
 
-// Redes sociales reales de Golary (tomadas de golary.co).
 const SOCIAL = [
-  { name: "X", href: "https://x.com/balones_golary", Icon: () => <span className="block text-[13px] font-bold leading-none">𝕏</span> },
-  { name: "Facebook", href: "https://www.facebook.com/balonesgolary", Icon: Facebook },
-  { name: "Instagram", href: "https://instagram.com/balonesgolary", Icon: Instagram },
-  { name: "YouTube", href: "https://youtube.com", Icon: Youtube },
+  { name: "X", href: SOCIAL_LINKS.x, Icon: () => <span className="block text-[13px] font-bold leading-none">𝕏</span> },
+  { name: "Facebook", href: SOCIAL_LINKS.facebook, Icon: Facebook },
+  { name: "Instagram", href: SOCIAL_LINKS.instagram, Icon: Instagram },
+  { name: "YouTube", href: SOCIAL_LINKS.youtube, Icon: Youtube },
 ];
 
 const TOP_LINKS = [
@@ -128,7 +127,7 @@ export default function Header() {
               <Link
                 href={`/categoria/${c.slug}`}
                 className={`block border-b-2 px-3 py-3 transition hover:border-brand hover:text-brand ${
-                  pathname === `/categoria/${c.slug}` ? "border-brand text-brand" : "border-transparent"
+                  pathname === `/categoria/${c.slug}` || pathname === `/categoria/${c.slug}/` ? "border-brand text-brand" : "border-transparent"
                 }`}
               >
                 {c.name}

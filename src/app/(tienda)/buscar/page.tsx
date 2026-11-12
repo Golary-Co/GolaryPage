@@ -17,7 +17,7 @@ function Results() {
           <ProductGrid key={q} products={results} />
         ) : (
           <p className="rounded-lg bg-gray-50 p-10 text-center text-gray-500 dark:bg-white/5 dark:text-gray-400">
-            No encontramos productos{q && <> para “{q}”</>}. Prueba con “fútbol”, “futsal” o “voleibol”.
+            No encontramos productos{q && <> para “{q}”</>}. Prueba con “striker”, “futsal” o “voleibol”.
           </p>
         )}
       </div>

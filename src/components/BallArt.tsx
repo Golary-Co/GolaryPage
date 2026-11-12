@@ -1,7 +1,8 @@
 import { useId } from "react";
-import type { BallKind } from "@/lib/products";
+import type { CategorySlug } from "@/lib/products";
+import { defaultBallColors } from "@/lib/products";
 
-// Ilustración temporal de balón (mientras llegan las fotos reales).
+// Ilustración de balón (mientras llega o no aplica la foto real/de ejemplo).
 function pentagon(cx: number, cy: number, r: number, rot = -90) {
   return Array.from({ length: 5 }, (_, i) => {
     const a = ((rot + i * 72) * Math.PI) / 180;
@@ -10,20 +11,21 @@ function pentagon(cx: number, cy: number, r: number, rot = -90) {
 }
 
 export default function BallArt({
-  kind,
-  colors,
+  categoria,
   className = "",
 }: {
-  kind: BallKind;
-  colors: [string, string];
+  categoria: CategorySlug;
   className?: string;
 }) {
   const id = useId().replace(/:/g, "");
-  const [main, accent] = colors;
-  const line = kind === "baloncesto" ? "#111" : "rgba(0,0,0,0.35)";
+  const [main, accent] = defaultBallColors(categoria);
+  const line = categoria === "baloncesto" ? "#111" : "rgba(0,0,0,0.35)";
+  // Importados y accesorios no tienen un patrón de panel propio: se dibujan como un
+  // balón de fútbol genérico (ilustración neutra, nunca una foto ni el logo Golary).
+  const pattern: CategorySlug = categoria === "importados" || categoria === "accesorios" ? "futbol" : categoria;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} role="img" aria-label={`Balón de ${kind}`}>
+    <svg viewBox="0 0 100 100" className={className} role="img" aria-label={`Balón de ${categoria}`}>
       <defs>
         <clipPath id={`c${id}`}>
           <circle cx="50" cy="50" r="46" />
@@ -37,7 +39,7 @@ export default function BallArt({
       <ellipse cx="50" cy="97" rx="30" ry="2.5" fill="#000" opacity="0.12" />
       <circle cx="50" cy="50" r="46" fill={main} />
       <g clipPath={`url(#c${id})`}>
-        {(kind === "futbol" || kind === "futsal" || kind === "microfutbol") && (
+        {(pattern === "futbol" || pattern === "futsal" || pattern === "microfutbol") && (
           <>
             <polygon points={pentagon(50, 50, 14)} fill={accent} stroke={line} strokeWidth="0.6" />
             {Array.from({ length: 5 }, (_, i) => {
@@ -52,11 +54,11 @@ export default function BallArt({
                 </g>
               );
             })}
-            {kind === "futsal" && <rect x="0" y="47" width="100" height="6" fill={accent} opacity="0.9" />}
-            {kind === "microfutbol" && <circle cx="50" cy="50" r="22" fill="none" stroke={accent} strokeWidth="2.5" />}
+            {pattern === "futsal" && <rect x="0" y="47" width="100" height="6" fill={accent} opacity="0.9" />}
+            {pattern === "microfutbol" && <circle cx="50" cy="50" r="22" fill="none" stroke={accent} strokeWidth="2.5" />}
           </>
         )}
-        {kind === "voleibol" && (
+        {pattern === "voleibol" && (
           <>
             <path d="M-5 35 Q50 20 105 45 L105 58 Q50 33 -5 48 Z" fill={accent} />
             <path d="M30 105 Q40 55 80 5 L92 12 Q52 60 44 105 Z" fill={accent} opacity="0.85" />
@@ -64,7 +66,7 @@ export default function BallArt({
             <path d="M-5 35 Q50 20 105 45 M-5 48 Q50 33 105 58 M30 105 Q40 55 80 5 M-5 70 Q45 60 70 105" fill="none" stroke={line} strokeWidth="0.6" />
           </>
         )}
-        {kind === "baloncesto" && (
+        {pattern === "baloncesto" && (
           <g fill="none" stroke={accent} strokeWidth="2">
             <line x1="50" y1="0" x2="50" y2="100" />
             <line x1="0" y1="50" x2="100" y2="50" />

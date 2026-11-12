@@ -8,47 +8,25 @@ const sorts = {
   relevancia: "Relevancia",
   "precio-asc": "Precio: menor a mayor",
   "precio-desc": "Precio: mayor a menor",
-  valoracion: "Mejor valorados",
 } as const;
 
 export default function ProductGrid({ products }: { products: Product[] }) {
   const [sort, setSort] = useState<keyof typeof sorts>("relevancia");
-  const [size, setSize] = useState<string | null>(null);
-  const [saleOnly, setSaleOnly] = useState(false);
-
-  const sizes = useMemo(
-    () => [...new Set(products.flatMap((p) => p.sizes))].sort((a, b) => parseFloat(a) - parseFloat(b)),
-    [products],
-  );
+  const [hideSoldOut, setHideSoldOut] = useState(false);
 
   const list = useMemo(() => {
-    const l = products.filter((p) => (!size || p.sizes.includes(size)) && (!saleOnly || p.oldPrice));
-    if (sort === "precio-asc") l.sort((a, b) => a.price - b.price);
-    if (sort === "precio-desc") l.sort((a, b) => b.price - a.price);
-    if (sort === "valoracion") l.sort((a, b) => b.rating - a.rating);
+    const l = products.filter((p) => !hideSoldOut || p.stock > 0 || p.disponibleBajoPedido);
+    if (sort === "precio-asc") l.sort((a, b) => a.precioUnidad - b.precioUnidad);
+    if (sort === "precio-desc") l.sort((a, b) => b.precioUnidad - a.precioUnidad);
     return l;
-  }, [products, sort, size, saleOnly]);
+  }, [products, sort, hideSoldOut]);
 
   return (
     <div className="grid gap-8 lg:grid-cols-[220px_1fr]">
       <aside className="space-y-6">
-        <div>
-          <h3 className="mb-3 text-sm font-bold uppercase text-ink dark:text-white">Talla</h3>
-          <div className="flex flex-wrap gap-2">
-            {sizes.map((s) => (
-              <button
-                key={s}
-                onClick={() => setSize(size === s ? null : s)}
-                className={`min-w-11 rounded px-3 py-1.5 text-sm font-semibold ring-1 ${size === s ? "bg-ink text-white ring-ink dark:bg-white dark:text-ink dark:ring-white" : "ring-gray-300 hover:ring-ink dark:ring-white/20 dark:hover:ring-white"}`}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
         <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink dark:text-white">
-          <input type="checkbox" checked={saleOnly} onChange={(e) => setSaleOnly(e.target.checked)} className="size-4 accent-brand" />
-          Solo ofertas
+          <input type="checkbox" checked={hideSoldOut} onChange={(e) => setHideSoldOut(e.target.checked)} className="size-4 accent-brand" />
+          Ocultar agotados
         </label>
       </aside>
 

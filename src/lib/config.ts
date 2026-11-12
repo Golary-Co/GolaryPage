@@ -12,6 +12,15 @@ export const STORE = {
   freeShippingFrom: 200000,
 };
 
+// Redes sociales reales de Golary (tomadas de golary.co). Los íconos se arman en cada
+// componente (Header, SocialShowcase) porque este archivo no es .tsx.
+export const SOCIAL_LINKS = {
+  x: "https://x.com/balones_golary",
+  facebook: "https://www.facebook.com/balonesgolary",
+  instagram: "https://instagram.com/balonesgolary",
+  youtube: "https://youtube.com",
+};
+
 export function formatCOP(value: number) {
   return new Intl.NumberFormat("es-CO", {
     style: "currency",

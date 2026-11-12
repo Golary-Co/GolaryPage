@@ -1,41 +1,44 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
-import { Check, Factory, RotateCcw, Star, Truck } from "lucide-react";
-import BallArt from "@/components/BallArt";
+import { Factory, RotateCcw, Truck } from "lucide-react";
 import AddToCart from "@/components/AddToCart";
+import ProductVisual from "@/components/ProductVisual";
 import ProductRail from "@/components/ProductRail";
 import { formatCOP } from "@/lib/config";
-import { getCategory, getProduct, products, productsByCategory } from "@/lib/products";
+import { getCategory, getProduct, publicProducts, productsByCategory, stockLabel } from "@/lib/products";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export function generateStaticParams() {
-  return products.map((p) => ({ slug: p.slug }));
+  return publicProducts().map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = getProduct((await params).slug);
-  return p ? { title: p.name, description: p.description } : {};
+  return p ? { title: p.nombre, description: p.descripcion } : {};
 }
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const p = getProduct(slug);
   if (!p) notFound();
-  const cat = getCategory(p.category)!;
-  const related = productsByCategory(p.category).filter((x) => x.slug !== p.slug);
+  const cat = getCategory(p.categoria)!;
+  const related = productsByCategory(p.categoria).filter((x) => x.slug !== p.slug);
+  const estado = stockLabel(p);
 
-  // Datos estructurados para que Google muestre precio y estrellas.
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: p.name,
-    description: p.description,
+    name: p.nombre,
+    description: p.descripcion,
     brand: { "@type": "Brand", name: "Golary" },
-    aggregateRating: { "@type": "AggregateRating", ratingValue: p.rating, reviewCount: p.reviews },
-    offers: { "@type": "Offer", priceCurrency: "COP", price: p.price, availability: "https://schema.org/InStock" },
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "COP",
+      price: p.precioUnidad,
+      availability: estado === "agotado" ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
+    },
   };
 
   return (
@@ -44,56 +47,25 @@ export default async function ProductPage({ params }: Props) {
       <div className="mx-auto max-w-7xl px-4 py-6">
         <nav className="mb-4 text-xs text-gray-500 dark:text-gray-400">
           <Link href="/" className="hover:underline">Inicio</Link> /{" "}
-          <Link href={`/categoria/${cat.slug}`} className="hover:underline">{cat.name}</Link> / <span className="text-ink dark:text-white">{p.name}</span>
+          <Link href={`/categoria/${cat.slug}`} className="hover:underline">{cat.name}</Link> / <span className="text-ink dark:text-white">{p.nombre}</span>
         </nav>
 
         <div className="grid gap-10 lg:grid-cols-2">
-          <div className="space-y-3">
-            {p.image ? (
-              <div className="relative aspect-square overflow-hidden rounded-xl bg-gray-100 dark:bg-white/5">
-                <Image src={p.image} alt={p.name} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" priority />
-                {!p.photoReal && (
-                  <span className="absolute bottom-3 right-3 rounded bg-white/80 px-2 py-1 text-[11px] text-gray-500 dark:bg-black/60 dark:text-gray-300">
-                    Foto de ejemplo, aún no es el producto final
-                  </span>
-                )}
-              </div>
-            ) : (
-              <>
-                <div className="relative grid aspect-square place-items-center rounded-xl bg-gradient-to-br from-gray-50 to-gray-200 p-12 dark:from-white/5 dark:to-white/10">
-                  <BallArt kind={p.kind} colors={p.colors} className="size-full max-w-md" />
-                  <span className="absolute bottom-3 right-3 rounded bg-white/80 px-2 py-1 text-[11px] text-gray-500 dark:bg-black/60 dark:text-gray-300">Imagen ilustrativa</span>
-                </div>
-                <div className="grid grid-cols-4 gap-3">
-                  {[0, 1, 2, 3].map((i) => (
-                    <div key={i} className={`aspect-square rounded-lg bg-gray-100 p-3 dark:bg-white/5 ${i === 0 ? "ring-2 ring-brand" : ""}`}>
-                      <BallArt kind={p.kind} colors={i % 2 ? [p.colors[1], p.colors[0]] : p.colors} className="size-full" />
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
+          <div className="relative aspect-square overflow-hidden rounded-xl bg-gradient-to-br from-gray-50 to-gray-200 dark:from-white/5 dark:to-white/10">
+            <ProductVisual product={p} sizes="(min-width: 1024px) 50vw, 100vw" artPadding="p-14" priority showExampleBadge />
           </div>
 
           <div>
             <p className="text-sm font-bold uppercase tracking-wide text-brand-dark dark:text-brand">Golary · {cat.name}</p>
-            <h1 className="mt-1 font-display text-4xl font-extrabold uppercase leading-tight text-ink dark:text-white">{p.name}</h1>
-            <div className="mt-2 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-              <span className="flex">
-                {Array.from({ length: 5 }, (_, i) => (
-                  <Star key={i} className={`size-4 ${i < Math.round(p.rating) ? "fill-yellow-400 text-yellow-400" : "text-gray-300"}`} />
-                ))}
-              </span>
-              {p.rating} · {p.reviews} opiniones
-            </div>
+            <h1 className="mt-1 font-display text-4xl font-extrabold uppercase leading-tight text-ink dark:text-white">{p.nombre}</h1>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Referencia: {p.referencia}</p>
 
             <div className="mt-5 flex items-baseline gap-3">
-              <span className={`font-display text-4xl font-bold ${p.oldPrice ? "text-sale" : ""}`}>{formatCOP(p.price)}</span>
-              {p.oldPrice && <span className="text-lg text-gray-400 line-through">{formatCOP(p.oldPrice)}</span>}
+              <span className="font-display text-4xl font-bold">{formatCOP(p.precioUnidad)}</span>
             </div>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">IVA incluido</p>
 
-            <p className="mt-5 text-gray-700 dark:text-gray-300">{p.description}</p>
+            <p className="mt-5 text-gray-700 dark:text-gray-300">{p.descripcion}</p>
 
             <div className="mt-6">
               <AddToCart product={p} />
@@ -106,12 +78,17 @@ export default async function ProductPage({ params }: Props) {
             </ul>
 
             <div className="mt-8">
-              <h2 className="mb-3 font-display text-xl font-bold uppercase text-ink dark:text-white">Características</h2>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {p.features.map((f) => (
-                  <li key={f} className="flex items-center gap-2 text-sm"><Check className="size-4 text-brand" /> {f}</li>
-                ))}
-              </ul>
+              <h2 className="mb-3 font-display text-xl font-bold uppercase text-ink dark:text-white">Ficha técnica</h2>
+              <dl className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg bg-gray-50 p-4 dark:bg-white/5">
+                  <dt className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">Uso sugerido</dt>
+                  <dd className="mt-1 text-sm text-ink dark:text-white">{p.usoSugerido}</dd>
+                </div>
+                <div className="rounded-lg bg-gray-50 p-4 dark:bg-white/5">
+                  <dt className="text-xs font-bold uppercase text-gray-500 dark:text-gray-400">Edad sugerida</dt>
+                  <dd className="mt-1 text-sm text-ink dark:text-white">{p.edadSugerida}</dd>
+                </div>
+              </dl>
             </div>
           </div>
         </div>

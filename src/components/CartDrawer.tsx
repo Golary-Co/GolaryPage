@@ -1,21 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { STORE, formatCOP } from "@/lib/config";
-import BallArt from "./BallArt";
+import ProductVisual from "./ProductVisual";
 
-export function QtyControl({ slug, size, qty }: { slug: string; size: string; qty: number }) {
+export function QtyControl({ slug, qty }: { slug: string; qty: number }) {
   const { setQty } = useCart();
   return (
     <div className="inline-flex items-center rounded-full ring-1 ring-gray-300 dark:ring-white/20">
-      <button aria-label="Restar" className="grid size-8 place-items-center hover:text-brand" onClick={() => setQty(slug, size, qty - 1)}>
+      <button aria-label="Restar" className="grid size-8 place-items-center hover:text-brand" onClick={() => setQty(slug, qty - 1)}>
         <Minus className="size-3.5" />
       </button>
       <span className="w-6 text-center text-sm font-semibold">{qty}</span>
-      <button aria-label="Sumar" className="grid size-8 place-items-center hover:text-brand" onClick={() => setQty(slug, size, qty + 1)}>
+      <button aria-label="Sumar" className="grid size-8 place-items-center hover:text-brand" onClick={() => setQty(slug, qty + 1)}>
         <Plus className="size-3.5" />
       </button>
     </div>
@@ -55,23 +54,18 @@ export default function CartDrawer() {
             </div>
             <ul className="flex-1 divide-y overflow-y-auto px-4 dark:divide-white/10">
               {lines.map((l) => (
-                <li key={`${l.slug}-${l.size}`} className="flex gap-3 py-4">
+                <li key={l.slug} className="flex gap-3 py-4">
                   <div className="relative size-20 shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-white/5">
-                    {l.product.image ? (
-                      <Image src={l.product.image} alt={l.product.name} fill sizes="80px" className="object-cover" />
-                    ) : (
-                      <BallArt kind={l.product.kind} colors={l.product.colors} className="size-full p-2" />
-                    )}
+                    <ProductVisual product={l.product} sizes="80px" artPadding="p-2" />
                   </div>
                   <div className="flex flex-1 flex-col gap-1">
-                    <p className="text-sm font-semibold leading-snug">{l.product.name}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Talla {l.size}</p>
+                    <p className="text-sm font-semibold leading-snug">{l.product.nombre}</p>
                     <div className="mt-auto flex items-center justify-between">
-                      <QtyControl slug={l.slug} size={l.size} qty={l.qty} />
+                      <QtyControl slug={l.slug} qty={l.qty} />
                       <span className="font-bold">{formatCOP(l.subtotal)}</span>
                     </div>
                   </div>
-                  <button aria-label="Eliminar" onClick={() => remove(l.slug, l.size)} className="self-start text-gray-400 hover:text-sale">
+                  <button aria-label="Eliminar" onClick={() => remove(l.slug)} className="self-start text-gray-400 hover:text-sale">
                     <Trash2 className="size-4" />
                   </button>
                 </li>

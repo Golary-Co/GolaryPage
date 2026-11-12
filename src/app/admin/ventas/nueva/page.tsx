@@ -21,21 +21,21 @@ export default function NewSalePage() {
   const [done, setDone] = useState<Sale | null>(null);
 
   const list = useMemo(
-    () => products.filter((p) => p.active && (!q || `${p.name} ${p.sku}`.toLowerCase().includes(q.toLowerCase()))),
+    () => products.filter((p) => p.activo && (!q || `${p.nombre} ${p.sku}`.toLowerCase().includes(q.toLowerCase()))),
     [products, q],
   );
 
-  // Cantidad ya agregada al ticket para un producto/talla (para no pasarse del stock).
-  const inTicket = (pid: string, size: string) => items.filter((i) => i.productId === pid && i.size === size).reduce((n, i) => n + i.qty, 0);
+  // Cantidad ya agregada al ticket para un producto (para no pasarse del stock).
+  const inTicket = (pid: string) => items.filter((i) => i.productId === pid).reduce((n, i) => n + i.qty, 0);
 
-  const add = (pid: string, size: string) => {
+  const add = (pid: string) => {
     const p = product(pid)!;
-    if (inTicket(pid, size) >= (p.stock[size] ?? 0)) return setError(`No hay más stock de ${p.name} talla ${size}`);
+    if (inTicket(pid) >= p.stock) return setError(`No hay más stock de ${p.nombre}`);
     setError("");
     setItems((prev) =>
-      prev.some((i) => i.productId === pid && i.size === size)
-        ? prev.map((i) => (i.productId === pid && i.size === size ? { ...i, qty: i.qty + 1 } : i))
-        : [...prev, { productId: pid, name: p.name, size, qty: 1, price: p.price }],
+      prev.some((i) => i.productId === pid)
+        ? prev.map((i) => (i.productId === pid ? { ...i, qty: i.qty + 1 } : i))
+        : [...prev, { productId: pid, name: p.nombre, qty: 1, price: p.precioUnidad }],
     );
   };
 
@@ -62,7 +62,7 @@ export default function NewSalePage() {
           <ul className="divide-y text-left text-sm">
             {done.items.map((i, n) => (
               <li key={n} className="flex justify-between py-2">
-                <span>{i.qty} × {i.name} (T{i.size})</span>
+                <span>{i.qty} × {i.name}</span>
                 <span className="font-semibold">{formatCOP(i.qty * i.price)}</span>
               </li>
             ))}
@@ -82,7 +82,7 @@ export default function NewSalePage() {
 
   return (
     <>
-      <PageTitle title="Registrar venta" subtitle="Toca un producto y elige la talla para agregarlo" />
+      <PageTitle title="Registrar venta" subtitle="Toca un producto para agregarlo al ticket" />
       <div className="grid gap-6 xl:grid-cols-[1fr_400px]">
         <Card className="p-0">
           <div className="border-b p-4 dark:border-white/10">
@@ -92,32 +92,27 @@ export default function NewSalePage() {
             </div>
           </div>
           <div className="grid max-h-[640px] gap-3 overflow-auto p-4 sm:grid-cols-2 2xl:grid-cols-3">
-            {list.map((p) => (
-              <div key={p.id} className="rounded-lg p-3 ring-1 ring-gray-200 dark:ring-white/10">
-                <div className="flex items-center gap-3">
-                  <Thumb p={p} size="size-12" />
-                  <div className="min-w-0">
-                    <p className="line-clamp-2 text-sm font-semibold leading-tight">{p.name}</p>
-                    <p className="text-sm font-bold text-brand-dark dark:text-brand">{formatCOP(p.price)}</p>
+            {list.map((p) => {
+              const left = p.stock - inTicket(p.id);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  disabled={left <= 0}
+                  onClick={() => add(p.id)}
+                  className="rounded-lg p-3 text-left ring-1 ring-gray-200 transition hover:ring-brand disabled:cursor-not-allowed disabled:opacity-50 dark:ring-white/10"
+                >
+                  <div className="flex items-center gap-3">
+                    <Thumb p={p} size="size-12" />
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-sm font-semibold leading-tight">{p.nombre}</p>
+                      <p className="text-sm font-bold text-brand-dark dark:text-brand">{formatCOP(p.precioUnidad)}</p>
+                    </div>
                   </div>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {p.sizes.map((s) => {
-                    const left = (p.stock[s] ?? 0) - inTicket(p.id, s);
-                    return (
-                      <button
-                        key={s}
-                        disabled={left <= 0}
-                        onClick={() => add(p.id, s)}
-                        className="rounded-md bg-gray-100 px-2.5 py-1.5 text-xs font-semibold hover:bg-brand hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-gray-100 disabled:hover:text-current dark:bg-white/10 dark:disabled:hover:bg-white/10"
-                      >
-                        T{s} <span className="font-normal opacity-70">({left})</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+                  <p className="mt-2 text-xs font-semibold text-gray-500 dark:text-gray-400">{left > 0 ? `${left} disponibles` : "Sin stock"}</p>
+                </button>
+              );
+            })}
           </div>
         </Card>
 
@@ -128,11 +123,11 @@ export default function NewSalePage() {
           ) : (
             <ul className="divide-y dark:divide-white/10">
               {items.map((i, idx) => {
-                const max = product(i.productId)?.stock[i.size] ?? 0;
+                const max = product(i.productId)?.stock ?? 0;
                 return (
-                  <li key={`${i.productId}-${i.size}`} className="space-y-2 py-3">
+                  <li key={i.productId} className="space-y-2 py-3">
                     <div className="flex justify-between gap-2 text-sm">
-                      <span className="font-semibold">{i.name} <span className="text-gray-500 dark:text-gray-400">T{i.size}</span></span>
+                      <span className="font-semibold">{i.name}</span>
                       <button onClick={() => setItems((prev) => prev.filter((_, n) => n !== idx))} className="text-gray-400 hover:text-sale" aria-label="Quitar"><Trash2 className="size-4" /></button>
                     </div>
                     <div className="flex items-center gap-2">

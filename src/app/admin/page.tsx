@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { AlertTriangle, Boxes, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { useAdmin } from "@/context/AdminStore";
 import { formatCOP } from "@/lib/config";
-import { CHANNELS, lowSizes, totalStock } from "@/lib/admin/types";
+import { CHANNELS, isLowStock } from "@/lib/admin/types";
 import { Card, PageTitle, Thumb, btn, fmtDate } from "@/components/admin/ui";
 import SalesChart from "@/components/admin/SalesChart";
 
@@ -42,9 +42,9 @@ export default function Dashboard() {
       today: sum(today), todayCount: today.length,
       month: sum(month), monthCount: month.length,
       days, byChannel, top, last30Total: sum(last30),
-      inventoryValue: products.reduce((n, p) => n + totalStock(p) * p.cost, 0),
-      inventoryUnits: products.reduce((n, p) => n + totalStock(p), 0),
-      low: products.filter((p) => p.active && lowSizes(p).length > 0),
+      inventoryValue: products.reduce((n, p) => n + p.stock * p.cost, 0),
+      inventoryUnits: products.reduce((n, p) => n + p.stock, 0),
+      low: products.filter((p) => p.activo && isLowStock(p)),
     };
   }, [sales, products]);
 
@@ -116,10 +116,8 @@ export default function Dashboard() {
                 <li key={p.id} className="flex items-center gap-3 py-2">
                   <Thumb p={p} size="size-9" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{p.name}</p>
-                    <p className="text-xs text-orange-600 dark:text-orange-400">
-                      {lowSizes(p).map((s) => `T${s}: ${p.stock[s] ?? 0}`).join(" · ")}
-                    </p>
+                    <p className="truncate text-sm font-semibold">{p.nombre}</p>
+                    <p className="text-xs text-orange-600 dark:text-orange-400">{p.stock} unidades (mínimo {p.minStock})</p>
                   </div>
                 </li>
               ))}
@@ -137,7 +135,7 @@ export default function Dashboard() {
                 <li key={id} className="flex items-center gap-3 py-2">
                   <span className="w-4 text-sm font-bold text-gray-400">{i + 1}</span>
                   <Thumb p={p} size="size-9" />
-                  <p className="min-w-0 flex-1 truncate text-sm font-semibold">{p.name}</p>
+                  <p className="min-w-0 flex-1 truncate text-sm font-semibold">{p.nombre}</p>
                   <span className="text-sm text-gray-600 dark:text-gray-300">{qty} und.</span>
                 </li>
               );

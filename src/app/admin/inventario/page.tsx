@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import { ArrowDownCircle, ArrowUpCircle, CheckCircle2, Search, SlidersHorizontal } from "lucide-react";
 import { useAdmin } from "@/context/AdminStore";
-import { totalStock, type MovementType } from "@/lib/admin/types";
-import { Card, PageTitle, Thumb, btn, fmtDate, input, label } from "@/components/admin/ui";
+import { type MovementType } from "@/lib/admin/types";
+import { Card, PageTitle, Thumb, fmtDate, input, label } from "@/components/admin/ui";
 
 type Mode = "entrada" | "salida" | "ajuste";
 const MODES: { value: Mode; label: string; help: string; icon: typeof ArrowUpCircle }[] = [
@@ -23,19 +23,18 @@ const typeStyle: Record<MovementType, string> = {
 
 export default function InventoryPage() {
   const { products, movements, addMovement, product } = useAdmin();
-  const active = products.filter((p) => p.active);
+  const active = products.filter((p) => p.activo);
 
   const [mode, setMode] = useState<Mode>("entrada");
   const [pid, setPid] = useState(active[0]?.id ?? "");
   const selected = product(pid);
-  const [size, setSize] = useState(selected?.sizes[0] ?? "");
   const [qty, setQty] = useState(0);
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [q, setQ] = useState("");
   const [onlyLow, setOnlyLow] = useState(false);
 
-  const current = selected?.stock[size] ?? 0;
+  const current = selected?.stock ?? 0;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,26 +42,26 @@ export default function InventoryPage() {
     const delta = mode === "entrada" ? qty : mode === "salida" ? -qty : qty - current;
     if (mode !== "ajuste" && qty <= 0) return setMsg({ ok: false, text: "Escribe una cantidad mayor a cero" });
     if (mode === "ajuste" && delta === 0) return setMsg({ ok: false, text: "La cantidad contada es igual al stock actual" });
-    const err = addMovement({ productId: pid, size, qty: delta, type: mode, note: note.trim() || undefined });
+    const err = addMovement({ productId: pid, qty: delta, type: mode, note: note.trim() || undefined });
     if (err) return setMsg({ ok: false, text: err });
-    setMsg({ ok: true, text: `Listo: ${selected.name} talla ${size} quedó en ${current + delta} unidades` });
+    setMsg({ ok: true, text: `Listo: ${selected.nombre} quedó en ${current + delta} unidades` });
     setQty(0);
     setNote("");
   };
 
   const rows = useMemo(
     () =>
-      products
-        .flatMap((p) => p.sizes.map((s) => ({ p, size: s, stock: p.stock[s] ?? 0 })))
-        .filter(({ p, stock }) => (!onlyLow || stock <= p.minStock) && (!q || `${p.name} ${p.sku}`.toLowerCase().includes(q.toLowerCase()))),
+      products.filter(
+        (p) => (!onlyLow || p.stock <= p.minStock) && (!q || `${p.nombre} ${p.sku}`.toLowerCase().includes(q.toLowerCase())),
+      ),
     [products, q, onlyLow],
   );
 
-  const units = products.reduce((n, p) => n + totalStock(p), 0);
+  const units = products.reduce((n, p) => n + p.stock, 0);
 
   return (
     <>
-      <PageTitle title="Inventario" subtitle={`${units} unidades en total · stock por talla`} />
+      <PageTitle title="Inventario" subtitle={`${units} unidades en total`} />
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="h-fit space-y-4">
@@ -90,25 +89,16 @@ export default function InventoryPage() {
                 onChange={(e) => {
                   const p = product(e.target.value);
                   setPid(e.target.value);
-                  setSize(p?.sizes[0] ?? "");
                   setMsg(null);
-                  if (mode === "ajuste") setQty(p?.stock[p.sizes[0]] ?? 0);
+                  if (mode === "ajuste") setQty(p?.stock ?? 0);
                 }}
               >
-                {active.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {active.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className={label}>Talla</label>
-                <select className={input} value={size} onChange={(e) => { setSize(e.target.value); if (mode === "ajuste") setQty(selected?.stock[e.target.value] ?? 0); }}>
-                  {selected?.sizes.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className={label}>{mode === "ajuste" ? "Cantidad contada" : "Cantidad"}</label>
-                <input type="number" min={0} className={input} value={qty} onChange={(e) => setQty(Math.max(0, Number(e.target.value)))} />
-              </div>
+            <div>
+              <label className={label}>{mode === "ajuste" ? "Cantidad contada" : "Cantidad"}</label>
+              <input type="number" min={0} className={input} value={qty} onChange={(e) => setQty(Math.max(0, Number(e.target.value)))} />
             </div>
             <p className="text-sm text-gray-600 dark:text-gray-300">
               Stock actual: <b>{current}</b>
@@ -119,7 +109,7 @@ export default function InventoryPage() {
               <label className={label}>Nota (opcional)</label>
               <input className={input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej: Lote de producción 45" />
             </div>
-            <button className={`${btn.primary} w-full justify-center`}>Guardar movimiento</button>
+            <button className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-dark">Guardar movimiento</button>
             {msg && (
               <p className={`flex items-center gap-2 rounded-lg p-3 text-sm font-semibold ${msg.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-sale"}`}>
                 {msg.ok && <CheckCircle2 className="size-4" />} {msg.text}
@@ -139,37 +129,35 @@ export default function InventoryPage() {
             </label>
           </div>
           <div className="max-h-[560px] overflow-auto">
-            <table className="w-full min-w-[560px] text-sm">
+            <table className="w-full min-w-[480px] text-sm">
               <thead className="sticky top-0 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-ink-soft dark:text-gray-400">
                 <tr>
                   <th className="px-4 py-3">Producto</th>
-                  <th className="px-4 py-3">Talla</th>
                   <th className="px-4 py-3 text-right">Stock</th>
                   <th className="px-4 py-3">Estado</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {rows.map(({ p, size: s, stock }) => (
+                {rows.map((p) => (
                   <tr
-                    key={`${p.id}-${s}`}
-                    onClick={() => { setPid(p.id); setSize(s); setMsg(null); if (mode === "ajuste") setQty(stock); }}
-                    className={`cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 ${pid === p.id && size === s ? "bg-brand-light dark:bg-ink" : ""}`}
+                    key={p.id}
+                    onClick={() => { setPid(p.id); setMsg(null); if (mode === "ajuste") setQty(p.stock); }}
+                    className={`cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5 ${pid === p.id ? "bg-brand-light dark:bg-ink" : ""}`}
                   >
                     <td className="px-4 py-2">
                       <div className="flex items-center gap-3">
                         <Thumb p={p} size="size-8" />
                         <div>
-                          <p className="font-semibold">{p.name}</p>
+                          <p className="font-semibold">{p.nombre}</p>
                           <p className="text-xs text-gray-500 dark:text-gray-400">{p.sku}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-2 font-semibold">{s}</td>
-                    <td className="px-4 py-2 text-right font-display text-lg font-bold">{stock}</td>
+                    <td className="px-4 py-2 text-right font-display text-lg font-bold">{p.stock}</td>
                     <td className="px-4 py-2">
-                      {stock === 0 ? (
+                      {p.stock === 0 ? (
                         <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Agotado</span>
-                      ) : stock <= p.minStock ? (
+                      ) : p.stock <= p.minStock ? (
                         <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800">Bajo</span>
                       ) : (
                         <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800">OK</span>
@@ -186,13 +174,12 @@ export default function InventoryPage() {
       <Card className="mt-6 p-0">
         <h2 className="border-b p-4 font-bold dark:border-white/10">Historial de movimientos</h2>
         <div className="max-h-96 overflow-auto">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[560px] text-sm">
             <thead className="sticky top-0 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-ink-soft dark:text-gray-400">
               <tr>
                 <th className="px-4 py-3">Fecha</th>
                 <th className="px-4 py-3">Tipo</th>
                 <th className="px-4 py-3">Producto</th>
-                <th className="px-4 py-3">Talla</th>
                 <th className="px-4 py-3 text-right">Cantidad</th>
                 <th className="px-4 py-3">Nota</th>
               </tr>
@@ -202,8 +189,7 @@ export default function InventoryPage() {
                 <tr key={m.id}>
                   <td className="whitespace-nowrap px-4 py-2 text-gray-500 dark:text-gray-400">{fmtDate(m.date)}</td>
                   <td className="px-4 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${typeStyle[m.type]}`}>{m.type === "anulacion" ? "anulación" : m.type}</span></td>
-                  <td className="px-4 py-2">{product(m.productId)?.name ?? "—"}</td>
-                  <td className="px-4 py-2">{m.size}</td>
+                  <td className="px-4 py-2">{product(m.productId)?.nombre ?? "—"}</td>
                   <td className={`px-4 py-2 text-right font-bold ${m.qty > 0 ? "text-green-700 dark:text-green-400" : "text-gray-700 dark:text-gray-300"}`}>{m.qty > 0 ? `+${m.qty}` : m.qty}</td>
                   <td className="px-4 py-2 text-gray-500 dark:text-gray-400">{m.note}</td>
                 </tr>

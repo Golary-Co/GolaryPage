@@ -19,9 +19,9 @@ function inRange(s: Sale, r: keyof typeof RANGES) {
 }
 
 function exportCSV(sales: Sale[]) {
-  const head = ["Numero", "Fecha", "Canal", "Pago", "Cliente", "Producto", "Talla", "Cantidad", "Precio", "Descuento venta", "Total venta", "Estado"];
+  const head = ["Numero", "Fecha", "Canal", "Pago", "Cliente", "Producto", "Cantidad", "Precio", "Descuento venta", "Total venta", "Estado"];
   const rows = sales.flatMap((s) =>
-    s.items.map((i) => [s.number, new Date(s.date).toLocaleString("es-CO"), s.channel, s.payment, s.customer ?? "", i.name, i.size, i.qty, i.price, s.discount, s.total, s.status]),
+    s.items.map((i) => [s.number, new Date(s.date).toLocaleString("es-CO"), s.channel, s.payment, s.customer ?? "", i.name, i.qty, i.price, s.discount, s.total, s.status]),
   );
   const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
   const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
@@ -103,7 +103,7 @@ export default function SalesPage() {
                         <ul className="space-y-1">
                           {s.items.map((i, n) => (
                             <li key={n} className="flex justify-between">
-                              <span>{i.qty} × {i.name} (T{i.size}) a {formatCOP(i.price)}</span>
+                              <span>{i.qty} × {i.name} a {formatCOP(i.price)}</span>
                               <span className="font-semibold">{formatCOP(i.qty * i.price)}</span>
                             </li>
                           ))}

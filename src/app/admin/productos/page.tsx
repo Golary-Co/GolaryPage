@@ -6,7 +6,7 @@ import { Eye, EyeOff, Pencil, Plus, Search } from "lucide-react";
 import { useAdmin } from "@/context/AdminStore";
 import { categories } from "@/lib/products";
 import { formatCOP } from "@/lib/config";
-import { lowSizes, totalStock } from "@/lib/admin/types";
+import { isLowStock } from "@/lib/admin/types";
 import { Card, PageTitle, Thumb, btn, input } from "@/components/admin/ui";
 
 export default function ProductsPage() {
@@ -18,8 +18,8 @@ export default function ProductsPage() {
     () =>
       products.filter(
         (p) =>
-          (!cat || p.category === cat) &&
-          (!q || `${p.name} ${p.sku}`.toLowerCase().includes(q.toLowerCase())),
+          (!cat || p.categoria === cat) &&
+          (!q || `${p.nombre} ${p.sku} ${p.referencia}`.toLowerCase().includes(q.toLowerCase())),
       ),
     [products, q, cat],
   );
@@ -34,7 +34,7 @@ export default function ProductsPage() {
         <div className="flex flex-wrap gap-3 border-b p-4 dark:border-white/10">
           <div className="relative min-w-60 flex-1">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o SKU" className={`${input} pl-9`} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, SKU o referencia" className={`${input} pl-9`} />
           </div>
           <select value={cat} onChange={(e) => setCat(e.target.value)} className={`${input} w-auto`}>
             <option value="">Todas las categorías</option>
@@ -57,34 +57,34 @@ export default function ProductsPage() {
             </thead>
             <tbody className="divide-y">
               {list.map((p) => {
-                const low = lowSizes(p).length > 0;
+                const low = isLowStock(p);
                 return (
-                  <tr key={p.id} className={`hover:bg-gray-50 dark:hover:bg-white/5 ${p.active ? "" : "opacity-50"}`}>
+                  <tr key={p.id} className={`hover:bg-gray-50 dark:hover:bg-white/5 ${p.activo ? "" : "opacity-50"}`}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <Thumb p={p} />
                         <div>
-                          <p className="font-semibold">{p.name}</p>
+                          <p className="font-semibold">{p.nombre}</p>
                           <p className="text-xs text-gray-500 dark:text-gray-400">{p.sku}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3">{categories.find((c) => c.slug === p.category)?.name}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{formatCOP(p.price)}</td>
+                    <td className="px-4 py-3">{categories.find((c) => c.slug === p.categoria)?.name}</td>
+                    <td className="px-4 py-3 text-right font-semibold">{formatCOP(p.precioUnidad)}</td>
                     <td className="px-4 py-3 text-right text-gray-500 dark:text-gray-400">{formatCOP(p.cost)}</td>
                     <td className="px-4 py-3 text-right">
-                      <span className={`font-semibold ${low ? "text-orange-600 dark:text-orange-400" : ""}`}>{totalStock(p)}</span>
+                      <span className={`font-semibold ${low ? "text-orange-600 dark:text-orange-400" : ""}`}>{p.stock}</span>
                       {low && <span className="ml-1 text-xs text-orange-600 dark:text-orange-400">⚠</span>}
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${p.active ? "bg-green-100 text-green-800 dark:bg-green-400/15 dark:text-green-300" : "bg-gray-200 text-gray-600 dark:bg-white/10 dark:text-gray-300"}`}>
-                        {p.active ? "Publicado" : "Oculto"}
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${p.activo ? "bg-green-100 text-green-800 dark:bg-green-400/15 dark:text-green-300" : "bg-gray-200 text-gray-600 dark:bg-white/10 dark:text-gray-300"}`}>
+                        {p.activo ? "Publicado" : "Oculto"}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
-                        <button onClick={() => toggleActive(p.id)} title={p.active ? "Ocultar" : "Publicar"} className="rounded p-2 hover:bg-gray-200 dark:hover:bg-white/10">
-                          {p.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                        <button onClick={() => toggleActive(p.id)} title={p.activo ? "Ocultar" : "Publicar"} className="rounded p-2 hover:bg-gray-200 dark:hover:bg-white/10">
+                          {p.activo ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
                         <Link href={`/admin/productos/editar?id=${p.id}`} title="Editar" className="rounded p-2 hover:bg-gray-200 dark:hover:bg-white/10"><Pencil className="size-4" /></Link>
                       </div>

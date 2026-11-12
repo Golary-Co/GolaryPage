@@ -1,5 +1,5 @@
 // Piezas visuales compartidas del panel.
-import BallArt from "@/components/BallArt";
+import ProductVisual from "@/components/ProductVisual";
 import type { AdminProduct } from "@/lib/admin/types";
 
 export function PageTitle({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
@@ -18,10 +18,10 @@ export function Card({ children, className = "" }: { children: React.ReactNode; 
   return <div className={`rounded-xl bg-white p-5 text-ink shadow-sm ring-1 ring-gray-200 dark:bg-ink-soft dark:text-white dark:ring-white/10 ${className}`}>{children}</div>;
 }
 
-export function Thumb({ p, size = "size-10" }: { p: Pick<AdminProduct, "kind" | "colors">; size?: string }) {
+export function Thumb({ p, size = "size-10" }: { p: Pick<AdminProduct, "nombre" | "categoria" | "imagenUrl">; size?: string }) {
   return (
-    <div className={`${size} shrink-0 rounded-md bg-gray-100 p-1 dark:bg-white/5`}>
-      <BallArt kind={p.kind} colors={p.colors} className="size-full" />
+    <div className={`relative ${size} shrink-0 overflow-hidden rounded-md bg-gray-100 dark:bg-white/5`}>
+      <ProductVisual product={p} sizes="40px" artPadding="p-1" />
     </div>
   );
 }

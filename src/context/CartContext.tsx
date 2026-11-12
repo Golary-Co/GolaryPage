@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { getProduct, type Product } from "@/lib/products";
 
-export type CartItem = { slug: string; size: string; qty: number };
+export type CartItem = { slug: string; qty: number };
 export type CartLine = CartItem & { product: Product; subtotal: number };
 
 type CartCtx = {
@@ -13,14 +13,14 @@ type CartCtx = {
   isOpen: boolean;
   open: () => void;
   close: () => void;
-  add: (slug: string, size: string, qty?: number) => void;
-  setQty: (slug: string, size: string, qty: number) => void;
-  remove: (slug: string, size: string) => void;
+  add: (slug: string, qty?: number) => void;
+  setQty: (slug: string, qty: number) => void;
+  remove: (slug: string) => void;
   clear: () => void;
 };
 
 const Ctx = createContext<CartCtx | null>(null);
-const KEY = "golary-cart-v1";
+const KEY = "golary-cart-v2";
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
@@ -45,9 +45,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<CartCtx>(() => {
     const lines = items.flatMap((it) => {
       const product = getProduct(it.slug);
-      return product ? [{ ...it, product, subtotal: product.price * it.qty }] : [];
+      return product ? [{ ...it, product, subtotal: product.precioUnidad * it.qty }] : [];
     });
-    const same = (a: CartItem, slug: string, size: string) => a.slug === slug && a.size === size;
     return {
       lines,
       count: lines.reduce((n, l) => n + l.qty, 0),
@@ -55,21 +54,19 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       isOpen,
       open: () => setOpen(true),
       close: () => setOpen(false),
-      add: (slug, size, qty = 1) => {
+      add: (slug, qty = 1) => {
         setItems((prev) =>
-          prev.some((p) => same(p, slug, size))
-            ? prev.map((p) => (same(p, slug, size) ? { ...p, qty: p.qty + qty } : p))
-            : [...prev, { slug, size, qty }],
+          prev.some((p) => p.slug === slug)
+            ? prev.map((p) => (p.slug === slug ? { ...p, qty: p.qty + qty } : p))
+            : [...prev, { slug, qty }],
         );
         setOpen(true);
       },
-      setQty: (slug, size, qty) =>
+      setQty: (slug, qty) =>
         setItems((prev) =>
-          qty <= 0
-            ? prev.filter((p) => !same(p, slug, size))
-            : prev.map((p) => (same(p, slug, size) ? { ...p, qty } : p)),
+          qty <= 0 ? prev.filter((p) => p.slug !== slug) : prev.map((p) => (p.slug === slug ? { ...p, qty } : p)),
         ),
-      remove: (slug, size) => setItems((prev) => prev.filter((p) => !same(p, slug, size))),
+      remove: (slug) => setItems((prev) => prev.filter((p) => p.slug !== slug)),
       clear: () => setItems([]),
     };
   }, [items, isOpen]);

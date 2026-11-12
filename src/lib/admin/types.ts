@@ -1,22 +1,23 @@
-import type { BallKind, Product } from "@/lib/products";
+import type { CategorySlug } from "@/lib/products";
 
 export type AdminProduct = {
   id: string;
   sku: string;
   slug: string;
-  name: string;
-  category: string;
-  kind: BallKind;
-  price: number;
-  oldPrice?: number;
+  nombre: string;
+  referencia: string;
+  categoria: CategorySlug;
+  descripcion: string;
+  usoSugerido: string;
+  edadSugerida: string;
+  precioUnidad: number;
+  precioMayor: number;
   cost: number; // costo de fabricación por unidad
-  colors: [string, string];
-  sizes: string[];
-  stock: Record<string, number>; // stock por talla
-  minStock: number; // alerta de stock bajo (por talla)
-  active: boolean;
-  badge?: Product["badge"];
-  description: string;
+  stock: number;
+  minStock: number; // alerta de stock bajo
+  disponibleBajoPedido: boolean; // si no hay stock: ¿se puede seguir pidiendo?
+  imagenUrl: string; // URL pegada o foto subida (ver src/lib/images.ts)
+  activo: boolean;
 };
 
 export type MovementType = "entrada" | "salida" | "ajuste" | "venta" | "anulacion";
@@ -25,7 +26,6 @@ export type Movement = {
   id: string;
   date: string; // ISO
   productId: string;
-  size: string;
   qty: number; // positivo suma, negativo resta
   type: MovementType;
   note?: string;
@@ -36,7 +36,7 @@ export const PAYMENTS = ["Efectivo", "Transferencia", "Nequi", "Daviplata", "Tar
 export type Channel = (typeof CHANNELS)[number];
 export type Payment = (typeof PAYMENTS)[number];
 
-export type SaleItem = { productId: string; name: string; size: string; qty: number; price: number };
+export type SaleItem = { productId: string; name: string; qty: number; price: number };
 
 export type Sale = {
   id: string;
@@ -51,11 +51,28 @@ export type Sale = {
   status: "pagada" | "anulada";
 };
 
+export type NewsItem = {
+  id: string;
+  titulo: string;
+  texto: string;
+  imagenUrl: string;
+  fecha: string; // ISO
+};
+
+// Contenido editable del sitio (franja "Compra por deporte", noticias, galería social).
+// Vive en el mismo almacén que productos/ventas (localStorage, ver AdminStore) con el
+// mismo molde de "una función por acción", listo para pasar a Supabase más adelante.
+export type SiteContent = {
+  categoryPhotos: Partial<Record<CategorySlug, string>>;
+  news: NewsItem[];
+  socialPhotos: string[];
+};
+
 export type AdminData = {
   products: AdminProduct[];
   movements: Movement[];
   sales: Sale[];
+  content: SiteContent;
 };
 
-export const totalStock = (p: AdminProduct) => Object.values(p.stock).reduce((a, b) => a + b, 0);
-export const lowSizes = (p: AdminProduct) => p.sizes.filter((s) => (p.stock[s] ?? 0) <= p.minStock);
+export const isLowStock = (p: AdminProduct) => p.stock <= p.minStock;
