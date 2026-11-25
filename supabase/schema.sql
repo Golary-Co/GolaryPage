@@ -1,7 +1,10 @@
 -- =====================================================================
 -- Golary · Esquema de base de datos para Supabase (PostgreSQL)
 -- Se ejecuta una sola vez en: Supabase > SQL Editor > New query > Run
--- Refleja el mismo modelo que usa hoy el prototipo del panel (src/lib/admin/types.ts)
+-- Refleja el modelo real que ya usa el sitio (src/lib/products.ts,
+-- src/lib/admin/types.ts): catálogo real de 7 categorías, stock plano
+-- por producto (cada talla es su propio producto/SKU) y el contenido
+-- editable del sitio (fotos de categoría, noticias, galería social).
 -- =====================================================================
 
 -- Perfiles y roles ------------------------------------------------------
@@ -34,47 +37,37 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from profiles where id = auth.uid() and role = 'admin');
 $$;
 
--- Catálogo --------------------------------------------------------------
+-- Categorías (7, fijas) ---------------------------------------------------
 create table categories (
   slug text primary key,
   name text not null,
   description text,
+  accent text not null,        -- color de marca de la categoría (hex)
+  image_url text,              -- foto para "Compra por deporte"; null = usa el dibujo
   sort int not null default 0
 );
 
+-- Catálogo (stock plano: cada talla ya es su propio producto/SKU) -------
 create table products (
   id uuid primary key default gen_random_uuid(),
   sku text unique not null,
   slug text unique not null,
-  name text not null,
-  category text not null references categories(slug),
-  kind text not null,                 -- futbol | futsal | voleibol | baloncesto | microfutbol
-  description text,
-  price integer not null check (price >= 0),        -- COP, sin decimales
-  old_price integer check (old_price >= 0),
-  cost integer not null default 0 check (cost >= 0),
-  colors text[] not null default '{"#ffffff","#00a8e8"}',
-  badge text,
-  min_stock integer not null default 5,
-  active boolean not null default true,
+  nombre text not null,
+  referencia text not null default '',
+  categoria text not null references categories(slug),
+  descripcion text not null default '',
+  uso_sugerido text not null default '',
+  edad_sugerida text not null default '',
+  precio_unidad integer not null check (precio_unidad >= 0),   -- COP, sin decimales
+  precio_mayor integer not null default 0 check (precio_mayor >= 0),
+  cost integer not null default 0 check (cost >= 0),           -- costo de fabricación
+  stock integer not null default 0 check (stock >= 0),
+  min_stock integer not null default 10,
+  disponible_bajo_pedido boolean not null default false,       -- ¿se puede pedir si stock = 0?
+  imagen_url text not null default '',                         -- foto subida o URL pegada
+  activo boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
-);
-
-create table product_images (
-  id uuid primary key default gen_random_uuid(),
-  product_id uuid not null references products on delete cascade,
-  path text not null,                 -- ruta en Supabase Storage (bucket "productos")
-  sort int not null default 0
-);
-
--- Una fila por talla: aquí vive el stock
-create table variants (
-  id uuid primary key default gen_random_uuid(),
-  product_id uuid not null references products on delete cascade,
-  size text not null,
-  stock integer not null default 0 check (stock >= 0),
-  unique (product_id, size)
 );
 
 -- Inventario ------------------------------------------------------------
@@ -82,7 +75,7 @@ create type movement_type as enum ('entrada', 'salida', 'ajuste', 'venta', 'anul
 
 create table inventory_movements (
   id uuid primary key default gen_random_uuid(),
-  variant_id uuid not null references variants on delete cascade,
+  product_id uuid not null references products on delete cascade,
   qty integer not null check (qty <> 0),
   type movement_type not null,
   note text,
@@ -110,21 +103,20 @@ create table sales (
 create table sale_items (
   id uuid primary key default gen_random_uuid(),
   sale_id uuid not null references sales on delete cascade,
-  variant_id uuid not null references variants,
+  product_id uuid not null references products,
   name text not null,                 -- copia del nombre al momento de vender
-  size text not null,
   qty integer not null check (qty > 0),
   price integer not null check (price >= 0)
 );
 
 -- Registrar una venta de forma atómica: valida stock, descuenta y deja movimientos.
--- items = '[{"variant_id":"...","qty":2,"price":69900}, ...]'
+-- items = '[{"product_id":"...","qty":2,"price":69900}, ...]'
 create function register_sale(p_channel text, p_payment text, p_customer text, p_discount integer, p_items jsonb)
 returns sales language plpgsql security definer set search_path = public as $$
 declare
   v_sale sales;
   v_item jsonb;
-  v_variant variants;
+  v_product products;
   v_gross integer := 0;
 begin
   if not is_staff() then raise exception 'No autorizado'; end if;
@@ -133,16 +125,15 @@ begin
   values (p_channel, p_payment, p_customer, p_discount, 0, auth.uid()) returning * into v_sale;
 
   for v_item in select * from jsonb_array_elements(p_items) loop
-    select * into v_variant from variants where id = (v_item->>'variant_id')::uuid for update;
-    if v_variant.stock < (v_item->>'qty')::int then
-      raise exception 'Stock insuficiente en talla %', v_variant.size;
+    select * into v_product from products where id = (v_item->>'product_id')::uuid for update;
+    if v_product.stock < (v_item->>'qty')::int then
+      raise exception 'Stock insuficiente de %', v_product.nombre;
     end if;
-    update variants set stock = stock - (v_item->>'qty')::int where id = v_variant.id;
-    insert into sale_items (sale_id, variant_id, name, size, qty, price)
-      select v_sale.id, v_variant.id, p.name, v_variant.size, (v_item->>'qty')::int, (v_item->>'price')::int
-      from products p where p.id = v_variant.product_id;
-    insert into inventory_movements (variant_id, qty, type, note, sale_id, created_by)
-      values (v_variant.id, -(v_item->>'qty')::int, 'venta', 'Venta #' || v_sale.number, v_sale.id, auth.uid());
+    update products set stock = stock - (v_item->>'qty')::int where id = v_product.id;
+    insert into sale_items (sale_id, product_id, name, qty, price)
+      values (v_sale.id, v_product.id, v_product.nombre, (v_item->>'qty')::int, (v_item->>'price')::int);
+    insert into inventory_movements (product_id, qty, type, note, sale_id, created_by)
+      values (v_product.id, -(v_item->>'qty')::int, 'venta', 'Venta #' || v_sale.number, v_sale.id, auth.uid());
     v_gross := v_gross + (v_item->>'qty')::int * (v_item->>'price')::int;
   end loop;
 
@@ -150,26 +141,66 @@ begin
   return v_sale;
 end $$;
 
+-- Anular una venta: devuelve el inventario y marca la venta como anulada.
+create function cancel_sale(p_sale_id uuid) returns sales
+language plpgsql security definer set search_path = public as $$
+declare
+  v_sale sales;
+  v_item sale_items;
+begin
+  if not is_staff() then raise exception 'No autorizado'; end if;
+  select * into v_sale from sales where id = p_sale_id;
+  if v_sale.status = 'anulada' then return v_sale; end if;
+
+  for v_item in select * from sale_items where sale_id = p_sale_id loop
+    update products set stock = stock + v_item.qty where id = v_item.product_id;
+    insert into inventory_movements (product_id, qty, type, note, sale_id, created_by)
+      values (v_item.product_id, v_item.qty, 'anulacion', 'Anulación venta #' || v_sale.number, v_sale.id, auth.uid());
+  end loop;
+
+  update sales set status = 'anulada' where id = p_sale_id returning * into v_sale;
+  return v_sale;
+end $$;
+
+-- Contenido editable del sitio --------------------------------------------
+-- (las fotos de categoría viven directo en categories.image_url, arriba)
+
+create table news (
+  id uuid primary key default gen_random_uuid(),
+  titulo text not null,
+  texto text not null default '',
+  imagen_url text not null default '',
+  fecha timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+
+create table social_photos (
+  id uuid primary key default gen_random_uuid(),
+  url text not null,
+  sort int not null default 0,
+  created_at timestamptz not null default now()
+);
+
 -- Seguridad (Row Level Security) -----------------------------------------
 alter table profiles enable row level security;
 alter table categories enable row level security;
 alter table products enable row level security;
-alter table product_images enable row level security;
-alter table variants enable row level security;
 alter table inventory_movements enable row level security;
 alter table sales enable row level security;
 alter table sale_items enable row level security;
+alter table news enable row level security;
+alter table social_photos enable row level security;
 
--- Cualquiera ve el catálogo publicado; solo el equipo lo modifica
+-- Cualquiera ve el catálogo publicado y el contenido; solo el equipo lo modifica
 create policy "catalogo publico" on categories for select using (true);
-create policy "productos publicados" on products for select using (active or is_staff());
-create policy "imagenes publicas" on product_images for select using (true);
-create policy "tallas publicas" on variants for select using (true);
+create policy "productos publicados" on products for select using (activo or is_staff());
+create policy "noticias publicas" on news for select using (true);
+create policy "galeria publica" on social_photos for select using (true);
 
 create policy "admin categorias" on categories for all using (is_admin()) with check (is_admin());
 create policy "admin productos" on products for all using (is_admin()) with check (is_admin());
-create policy "admin imagenes" on product_images for all using (is_admin()) with check (is_admin());
-create policy "staff tallas" on variants for all using (is_staff()) with check (is_staff());
+create policy "admin noticias" on news for all using (is_admin()) with check (is_admin());
+create policy "admin galeria" on social_photos for all using (is_admin()) with check (is_admin());
 
 create policy "staff movimientos" on inventory_movements for all using (is_staff()) with check (is_staff());
 create policy "staff ventas" on sales for all using (is_staff()) with check (is_staff());
@@ -178,7 +209,25 @@ create policy "staff items" on sale_items for all using (is_staff()) with check 
 create policy "mi perfil" on profiles for select using (id = auth.uid() or is_admin());
 create policy "admin perfiles" on profiles for update using (is_admin());
 
--- Categorías iniciales
-insert into categories (slug, name, sort) values
-  ('futbol', 'Fútbol', 1), ('futsal', 'Futsal', 2), ('voleibol', 'Voleibol', 3),
-  ('baloncesto', 'Baloncesto', 4), ('microfutbol', 'Microfútbol', 5), ('importados', 'Importados', 6);
+-- Buckets de Storage (fotos) -----------------------------------------------
+insert into storage.buckets (id, name, public) values
+  ('productos', 'productos', true),
+  ('contenido', 'contenido', true)
+on conflict (id) do nothing;
+
+create policy "fotos publicas productos" on storage.objects for select using (bucket_id = 'productos');
+create policy "fotos publicas contenido" on storage.objects for select using (bucket_id = 'contenido');
+create policy "admin sube productos" on storage.objects for insert with check (bucket_id = 'productos' and is_admin());
+create policy "admin borra productos" on storage.objects for delete using (bucket_id = 'productos' and is_admin());
+create policy "admin sube contenido" on storage.objects for insert with check (bucket_id = 'contenido' and is_admin());
+create policy "admin borra contenido" on storage.objects for delete using (bucket_id = 'contenido' and is_admin());
+
+-- Categorías iniciales (7, igual que src/lib/products.ts) ------------------
+insert into categories (slug, name, description, accent, sort) values
+  ('futbol', 'Fútbol', 'Balones de fútbol cosidos y termosellados, fabricados por nosotros.', '#00a8e8', 1),
+  ('futsal', 'Futsal', 'Bote controlado y máximo agarre para cancha sintética y coliseo.', '#111827', 2),
+  ('voleibol', 'Voleibol', 'Balones, mallas y accesorios para sala y playa.', '#f5b700', 3),
+  ('baloncesto', 'Baloncesto', 'Agarre profundo para interior y exterior.', '#e8590c', 4),
+  ('microfutbol', 'Microfútbol', 'Balón de bajo rebote, el clásico de las canchas de barrio.', '#16a34a', 5),
+  ('importados', 'Importados', 'Selección de marcas internacionales y artículos deportivos.', '#7c3aed', 6),
+  ('accesorios', 'Accesorios', 'Implementos para entrenar y equipar tu cancha: bandas, protección y más.', '#475569', 7);
