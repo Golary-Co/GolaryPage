@@ -19,6 +19,7 @@ export default function NewSalePage() {
   const [received, setReceived] = useState(0);
   const [error, setError] = useState("");
   const [done, setDone] = useState<Sale | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const list = useMemo(
     () => products.filter((p) => p.activo && (!q || `${p.nombre} ${p.sku}`.toLowerCase().includes(q.toLowerCase()))),
@@ -43,8 +44,11 @@ export default function NewSalePage() {
   const gross = items.reduce((n, i) => n + i.qty * i.price, 0);
   const total = Math.max(0, gross - discount);
 
-  const confirm = () => {
-    const r = createSale({ channel, payment, customer: customer.trim() || undefined, items, discount });
+  const confirm = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    const r = await createSale({ channel, payment, customer: customer.trim() || undefined, items, discount });
+    setSubmitting(false);
     if (!r.ok) return setError(r.error);
     setDone(r.sale);
   };
@@ -192,8 +196,8 @@ export default function NewSalePage() {
           </div>
 
           {error && <p className="rounded-lg bg-red-50 p-3 text-sm font-semibold text-sale">{error}</p>}
-          <button onClick={confirm} disabled={!items.length} className={`${btn.primary} w-full justify-center py-3 text-base`}>
-            Confirmar venta
+          <button onClick={confirm} disabled={!items.length || submitting} className={`${btn.primary} w-full justify-center py-3 text-base disabled:opacity-60`}>
+            {submitting ? "Registrando…" : "Confirmar venta"}
           </button>
         </Card>
       </div>

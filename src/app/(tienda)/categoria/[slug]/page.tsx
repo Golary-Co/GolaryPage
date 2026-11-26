@@ -3,13 +3,12 @@ import { notFound } from "next/navigation";
 import PageHero from "@/components/PageHero";
 import ProductGrid from "@/components/ProductGrid";
 import EmptyCatalog from "@/components/EmptyCatalog";
-import { categories, getCategory, productsByCategory } from "@/lib/products";
+import { getCategory } from "@/lib/products";
+import { fetchProductsByCategory } from "@/lib/supabase/catalog";
+
+export const revalidate = 60;
 
 type Props = { params: Promise<{ slug: string }> };
-
-export function generateStaticParams() {
-  return categories.map((c) => ({ slug: c.slug }));
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = getCategory((await params).slug);
@@ -20,7 +19,7 @@ export default async function CategoryPage({ params }: Props) {
   const { slug } = await params;
   const cat = getCategory(slug);
   if (!cat) notFound();
-  const list = productsByCategory(slug);
+  const list = await fetchProductsByCategory(slug);
   return (
     <>
       <PageHero title={`Balones de ${cat.name}`} text={cat.description} crumb={cat.name} accent={cat.accent} />

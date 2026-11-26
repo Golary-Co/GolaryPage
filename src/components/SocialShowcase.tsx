@@ -1,12 +1,11 @@
-"use client";
-
 import Image from "next/image";
 import { Facebook, Instagram } from "lucide-react";
-import { useSiteContent } from "@/context/AdminStore";
+import { supabaseServer } from "@/lib/supabase/server";
 import { SOCIAL_LINKS } from "@/lib/config";
 
-export default function SocialShowcase() {
-  const { socialPhotos } = useSiteContent();
+export default async function SocialShowcase() {
+  const { data } = await supabaseServer().from("social_photos").select("url").order("sort", { ascending: true });
+  const socialPhotos = ((data ?? []) as unknown as { url: string }[]).map((r) => r.url);
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10">

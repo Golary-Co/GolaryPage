@@ -8,7 +8,9 @@ import CategoryShowcase from "@/components/CategoryShowcase";
 import NewsSection from "@/components/NewsSection";
 import SocialShowcase from "@/components/SocialShowcase";
 import exhibicion from "@/assets/products/ejemplo-exhibicion-tienda.jpg";
-import { publicProducts } from "@/lib/products";
+import { fetchPublicProducts } from "@/lib/supabase/catalog";
+
+export const revalidate = 60;
 
 const benefits = [
   { icon: Factory, title: "Directo de fábrica", text: "Somos fabricantes, sin intermediarios" },
@@ -17,8 +19,8 @@ const benefits = [
   { icon: BadgeCheck, title: "Pagos seguros", text: "Muy pronto pagos en línea" },
 ];
 
-export default function Home() {
-  const featured = publicProducts().slice(0, 10);
+export default async function Home() {
+  const featured = (await fetchPublicProducts()).slice(0, 10);
 
   return (
     <>

@@ -16,7 +16,7 @@ const slugify = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
 const blank = (count: number): AdminProduct => ({
-  id: `prod-${Date.now().toString(36)}`,
+  id: "",
   sku: `GOL-NEW-${String(count + 1).padStart(3, "0")}`,
   slug: "",
   nombre: "",
@@ -43,6 +43,7 @@ export default function ProductForm({ initial }: { initial?: AdminProduct }) {
   const [p, setP] = useState<AdminProduct>(initial ?? blank(products.length));
   const [error, setError] = useState("");
   const [imgNotice, setImgNotice] = useState("");
+  const [saving, setSaving] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const set = <K extends keyof AdminProduct>(k: K, v: AdminProduct[K]) => setP((x) => ({ ...x, [k]: v }));
@@ -61,22 +62,28 @@ export default function ProductForm({ initial }: { initial?: AdminProduct }) {
     }
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!p.nombre.trim()) return setError("Escribe el nombre del producto");
     if (!p.categoria) return setError("Elige una categoría");
     if (p.precioUnidad <= 0) return setError("El precio debe ser mayor a cero");
     if (products.some((x) => x.sku === p.sku && x.id !== p.id)) return setError("Ya existe un producto con ese SKU");
     setError("");
-    saveProduct({ ...p, slug: p.slug || slugify(p.nombre), nombre: p.nombre.trim() });
-    router.push("/admin/productos");
+    setSaving(true);
+    try {
+      await saveProduct({ ...p, slug: p.slug || slugify(p.nombre), nombre: p.nombre.trim() });
+      router.push("/admin/productos");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo guardar el producto");
+      setSaving(false);
+    }
   };
 
   return (
     <form onSubmit={submit}>
       <PageTitle title={isNew ? "Nuevo producto" : "Editar producto"} subtitle={isNew ? undefined : p.sku}>
         <Link href="/admin/productos" className={btn.ghost}><ArrowLeft className="size-4" /> Volver</Link>
-        <button className={btn.primary}><Save className="size-4" /> Guardar</button>
+        <button disabled={saving} className={`${btn.primary} disabled:opacity-60`}><Save className="size-4" /> {saving ? "Guardando…" : "Guardar"}</button>
       </PageTitle>
 
       {error && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm font-semibold text-sale">{error}</p>}

@@ -1,21 +1,23 @@
-"use client";
-
 import Link from "next/link";
 import Image from "next/image";
 import BallArt from "./BallArt";
-import { useSiteContent } from "@/context/AdminStore";
 import { categories, categoryShowcaseImage } from "@/lib/products";
+import { supabaseServer } from "@/lib/supabase/server";
 
-export default function CategoryShowcase() {
-  const content = useSiteContent();
+type CategoryRow = { slug: string; image_url: string | null };
+
+export default async function CategoryShowcase() {
+  const { data } = await supabaseServer().from("categories").select("slug, image_url");
+  const savedPhotos = Object.fromEntries(
+    ((data ?? []) as unknown as CategoryRow[]).filter((c) => c.image_url).map((c) => [c.slug, c.image_url as string]),
+  );
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10">
       <h2 className="mb-6 font-display text-3xl font-bold uppercase text-ink dark:text-white">Compra por deporte</h2>
       <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 md:grid md:grid-cols-7">
         {categories.map((c) => {
-          const savedPhoto = content.categoryPhotos[c.slug];
-          const photo = savedPhoto || categoryShowcaseImage[c.slug];
+          const photo = savedPhotos[c.slug] || categoryShowcaseImage[c.slug];
           return (
             <Link key={c.slug} href={`/categoria/${c.slug}`} className="group flex w-28 shrink-0 flex-col items-center gap-3 md:w-auto">
               <div

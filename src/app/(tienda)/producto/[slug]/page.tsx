@@ -6,25 +6,24 @@ import AddToCart from "@/components/AddToCart";
 import ProductVisual from "@/components/ProductVisual";
 import ProductRail from "@/components/ProductRail";
 import { formatCOP } from "@/lib/config";
-import { getCategory, getProduct, publicProducts, productsByCategory, stockLabel } from "@/lib/products";
+import { getCategory, stockLabel } from "@/lib/products";
+import { fetchProductBySlug, fetchProductsByCategory } from "@/lib/supabase/catalog";
+
+export const revalidate = 60;
 
 type Props = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return publicProducts().map((p) => ({ slug: p.slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const p = getProduct((await params).slug);
+  const p = await fetchProductBySlug((await params).slug);
   return p ? { title: p.nombre, description: p.descripcion } : {};
 }
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-  const p = getProduct(slug);
+  const p = await fetchProductBySlug(slug);
   if (!p) notFound();
   const cat = getCategory(p.categoria)!;
-  const related = productsByCategory(p.categoria).filter((x) => x.slug !== p.slug);
+  const related = (await fetchProductsByCategory(p.categoria)).filter((x) => x.slug !== p.slug);
   const estado = stockLabel(p);
 
   const jsonLd = {
@@ -52,7 +51,7 @@ export default async function ProductPage({ params }: Props) {
 
         <div className="grid gap-10 lg:grid-cols-2">
           <div className="relative aspect-square overflow-hidden rounded-xl bg-gradient-to-br from-gray-50 to-gray-200 dark:from-white/5 dark:to-white/10">
-            <ProductVisual product={p} sizes="(min-width: 1024px) 50vw, 100vw" artPadding="p-14" priority showExampleBadge />
+            <ProductVisual product={p} sizes="(min-width: 1024px) 50vw, 100vw" artPadding="p-14" priority />
           </div>
 
           <div>

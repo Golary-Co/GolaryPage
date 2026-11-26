@@ -5,8 +5,9 @@ import logo from "@/assets/logo-golary.png";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Boxes, ExternalLink, Images, LayoutDashboard, LogOut, Menu, Package, Receipt, RotateCcw, X } from "lucide-react";
-import { demoLogout, demoSession } from "@/lib/admin/demo-auth";
+import { Boxes, ExternalLink, Images, LayoutDashboard, LogOut, Menu, Package, Receipt, X } from "lucide-react";
+import { currentStaffUser, logout, type StaffUser } from "@/lib/admin/auth";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { useAdmin } from "@/context/AdminStore";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -22,17 +23,32 @@ const nav = [
 export default function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { ready, resetDemo } = useAdmin();
-  const [user, setUser] = useState<{ name: string; email: string } | null | undefined>(undefined);
+  const { ready } = useAdmin();
+  const [user, setUser] = useState<StaffUser | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
-  // Con trailingSlash:true (ver next.config.ts) usePathname() devuelve "/admin/login/" con slash final.
-  const isLogin = pathname === "/admin/login" || pathname === "/admin/login/";
+  const isLogin = pathname === "/admin/login";
 
   useEffect(() => {
-    const s = demoSession();
-    setUser(s);
-    if (!s && !isLogin) router.replace("/admin/login");
-  }, [pathname, isLogin, router]);
+    let active = true;
+    currentStaffUser().then((u) => {
+      if (!active) return;
+      setUser(u);
+      if (!u && !isLogin) router.replace("/admin/login");
+    });
+    const { data: sub } = supabaseBrowser.auth.onAuthStateChange((_evt, session) => {
+      if (!active) return;
+      if (!session) {
+        setUser(null);
+        if (!isLogin) router.replace("/admin/login");
+      } else {
+        currentStaffUser().then((u) => active && setUser(u));
+      }
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [isLogin, router]);
   useEffect(() => setOpen(false), [pathname]);
 
   if (isLogin) return <>{children}</>;
@@ -66,13 +82,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       </nav>
       <div className="space-y-1 border-t border-white/10 p-3 text-sm">
         <Link href="/" target="_blank" className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-white/5"><ExternalLink className="size-4" /> Ver tienda</Link>
-        <button
-          onClick={() => confirm("¿Restablecer los datos de prueba? Se perderán los cambios hechos en este navegador.") && resetDemo()}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 hover:bg-white/5"
-        >
-          <RotateCcw className="size-4" /> Restablecer datos de prueba
-        </button>
-        <button onClick={() => { demoLogout(); router.replace("/admin/login"); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 hover:bg-white/5">
+        <button onClick={async () => { await logout(); router.replace("/admin/login"); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 hover:bg-white/5">
           <LogOut className="size-4" /> Cerrar sesión
         </button>
       </div>
@@ -90,7 +100,6 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       <div className="lg:pl-60">
         <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-gray-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-ink-soft lg:px-8">
           <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Abrir menú"><Menu /></button>
-          <span className="rounded bg-yellow-100 px-2 py-0.5 text-[11px] font-bold uppercase text-yellow-800 dark:bg-yellow-400/20 dark:text-yellow-300">Modo prueba</span>
           <ThemeToggle compact className="ml-2 ring-gray-300 hover:bg-gray-100 dark:ring-white/15 dark:hover:bg-white/5" />
           <div className="ml-auto text-right text-sm">
             <p className="font-semibold text-ink dark:text-white">{user.name}</p>

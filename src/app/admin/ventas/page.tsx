@@ -111,7 +111,11 @@ export default function SalesPage() {
                         </ul>
                         {s.status === "pagada" && (
                           <button
-                            onClick={() => window.confirm(`¿Anular la venta #${s.number}? Las unidades vuelven al inventario.`) && cancelSale(s.id)}
+                            onClick={async () => {
+                              if (!window.confirm(`¿Anular la venta #${s.number}? Las unidades vuelven al inventario.`)) return;
+                              const err = await cancelSale(s.id);
+                              if (err) alert(err);
+                            }}
                             className="mt-3 text-sm font-semibold text-sale hover:underline"
                           >
                             Anular venta

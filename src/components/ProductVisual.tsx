@@ -1,4 +1,4 @@
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 import { Package } from "lucide-react";
 import BallArt from "./BallArt";
 import { looksLikeBall, type CategorySlug } from "@/lib/products";
@@ -7,21 +7,17 @@ type VisualProduct = {
   nombre: string;
   categoria: CategorySlug;
   imagenUrl?: string;
-  image?: StaticImageData;
-  photoReal?: boolean;
 };
 
-// Decide qué mostrar para un producto: su foto (real o cargada en el panel), si no hay
-// foto una de ejemplo ya empaquetada con el sitio, si tampoco hay una ilustración de
-// balón (cuando el producto sí es un balón), o un ícono genérico para lo que no lo es
-// (mallas, accesorios, importados sin foto propia).
+// Decide qué mostrar para un producto: su foto (cargada desde el panel admin), si no hay
+// foto una ilustración de balón (cuando el producto sí es un balón), o un ícono genérico
+// para lo que no lo es (mallas, accesorios, importados sin foto propia).
 export default function ProductVisual({
   product,
   className = "",
   artPadding = "p-8",
   sizes,
   priority,
-  showExampleBadge = false,
 }: {
   product: VisualProduct;
   className?: string;
@@ -30,21 +26,11 @@ export default function ProductVisual({
   artPadding?: string;
   sizes?: string;
   priority?: boolean;
-  showExampleBadge?: boolean;
 }) {
-  const src = product.imagenUrl || product.image;
+  const src = product.imagenUrl;
 
   if (src) {
-    return (
-      <>
-        <Image src={src} alt={product.nombre} fill sizes={sizes} priority={priority} className={`object-cover ${className}`} />
-        {showExampleBadge && !product.photoReal && (
-          <span className="absolute bottom-3 right-3 rounded bg-white/80 px-2 py-1 text-[11px] text-gray-500 dark:bg-black/60 dark:text-gray-300">
-            Foto de ejemplo, aún no es el producto final
-          </span>
-        )}
-      </>
-    );
+    return <Image src={src} alt={product.nombre} fill sizes={sizes} priority={priority} className={`object-cover ${className}`} />;
   }
 
   if (looksLikeBall(product.nombre)) {

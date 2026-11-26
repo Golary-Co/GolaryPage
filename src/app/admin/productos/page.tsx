@@ -83,7 +83,11 @@ export default function ProductsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
-                        <button onClick={() => toggleActive(p.id)} title={p.activo ? "Ocultar" : "Publicar"} className="rounded p-2 hover:bg-gray-200 dark:hover:bg-white/10">
+                        <button
+                          onClick={() => toggleActive(p.id).catch((err) => alert(err instanceof Error ? err.message : "No se pudo actualizar"))}
+                          title={p.activo ? "Ocultar" : "Publicar"}
+                          className="rounded p-2 hover:bg-gray-200 dark:hover:bg-white/10"
+                        >
                           {p.activo ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
                         <Link href={`/admin/productos/editar?id=${p.id}`} title="Editar" className="rounded p-2 hover:bg-gray-200 dark:hover:bg-white/10"><Pencil className="size-4" /></Link>

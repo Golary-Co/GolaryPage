@@ -162,6 +162,41 @@ begin
   return v_sale;
 end $$;
 
+-- Registrar un movimiento de inventario (entrada/salida/ajuste) de forma atómica:
+-- valida permisos y stock, actualiza el producto y deja el movimiento.
+create function register_movement(
+  p_product_id uuid,
+  p_qty integer,
+  p_type movement_type,
+  p_note text default null
+) returns inventory_movements
+language plpgsql security definer set search_path = public as $$
+declare
+  v_product products;
+  v_movement inventory_movements;
+begin
+  if not is_staff() then raise exception 'No autorizado'; end if;
+  if p_type not in ('entrada', 'salida', 'ajuste') then
+    raise exception 'Tipo de movimiento no válido';
+  end if;
+
+  select * into v_product from products where id = p_product_id for update;
+  if v_product.id is null then raise exception 'Producto no encontrado'; end if;
+  if p_qty = 0 then raise exception 'La cantidad no puede ser cero'; end if;
+  if v_product.stock + p_qty < 0 then
+    raise exception 'Stock insuficiente: hay % unidades', v_product.stock;
+  end if;
+
+  update products set stock = stock + p_qty, updated_at = now() where id = p_product_id;
+  insert into inventory_movements (product_id, qty, type, note, created_by)
+    values (p_product_id, p_qty, p_type, p_note, auth.uid())
+    returning * into v_movement;
+
+  return v_movement;
+end $$;
+
+grant execute on function register_movement(uuid, integer, movement_type, text) to authenticated;
+
 -- Contenido editable del sitio --------------------------------------------
 -- (las fotos de categoría viven directo en categories.image_url, arriba)
 
@@ -180,6 +215,14 @@ create table social_photos (
   sort int not null default 0,
   created_at timestamptz not null default now()
 );
+
+-- Permisos base de Postgres (necesarios además de RLS: sin esto, Postgres
+-- niega el acceso antes incluso de evaluar las políticas de abajo) ------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant select on all tables in schema public to anon;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+alter default privileges in schema public grant select on tables to anon;
 
 -- Seguridad (Row Level Security) -----------------------------------------
 alter table profiles enable row level security;

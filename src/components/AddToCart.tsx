@@ -31,7 +31,7 @@ export default function AddToCart({ product }: { product: Product }) {
         </div>
         <button
           disabled={!canAdd}
-          onClick={() => add(product.slug, qty)}
+          onClick={() => add(product, qty)}
           className="flex flex-1 items-center justify-center gap-2 rounded-full bg-brand py-3 font-bold uppercase text-white transition hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500 dark:disabled:bg-white/10 dark:disabled:text-gray-500"
         >
           <ShoppingCart className="size-5" /> {canAdd ? "Agregar al carrito" : "Agotado"}

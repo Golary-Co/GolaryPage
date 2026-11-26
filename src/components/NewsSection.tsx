@@ -1,12 +1,11 @@
-"use client";
-
 import Image from "next/image";
 import { Newspaper } from "lucide-react";
-import { useSiteContent } from "@/context/AdminStore";
+import { supabaseServer } from "@/lib/supabase/server";
 import EmptyCatalog from "./EmptyCatalog";
 
-export default function NewsSection() {
-  const { news } = useSiteContent();
+export default async function NewsSection() {
+  const { data } = await supabaseServer().from("news").select("*").order("fecha", { ascending: false });
+  const news = (data ?? []).map((n) => ({ id: n.id, titulo: n.titulo, texto: n.texto, imagenUrl: n.imagen_url as string, fecha: n.fecha as string }));
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10">

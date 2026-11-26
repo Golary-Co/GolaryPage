@@ -33,16 +33,19 @@ export default function InventoryPage() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [q, setQ] = useState("");
   const [onlyLow, setOnlyLow] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const current = selected?.stock ?? 0;
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selected) return;
+    if (!selected || submitting) return;
     const delta = mode === "entrada" ? qty : mode === "salida" ? -qty : qty - current;
     if (mode !== "ajuste" && qty <= 0) return setMsg({ ok: false, text: "Escribe una cantidad mayor a cero" });
     if (mode === "ajuste" && delta === 0) return setMsg({ ok: false, text: "La cantidad contada es igual al stock actual" });
-    const err = addMovement({ productId: pid, qty: delta, type: mode, note: note.trim() || undefined });
+    setSubmitting(true);
+    const err = await addMovement({ productId: pid, qty: delta, type: mode, note: note.trim() || undefined });
+    setSubmitting(false);
     if (err) return setMsg({ ok: false, text: err });
     setMsg({ ok: true, text: `Listo: ${selected.nombre} quedó en ${current + delta} unidades` });
     setQty(0);
@@ -109,7 +112,7 @@ export default function InventoryPage() {
               <label className={label}>Nota (opcional)</label>
               <input className={input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej: Lote de producción 45" />
             </div>
-            <button className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-dark">Guardar movimiento</button>
+            <button disabled={submitting} className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-dark disabled:opacity-60">{submitting ? "Guardando…" : "Guardar movimiento"}</button>
             {msg && (
               <p className={`flex items-center gap-2 rounded-lg p-3 text-sm font-semibold ${msg.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-sale"}`}>
                 {msg.ok && <CheckCircle2 className="size-4" />} {msg.text}
