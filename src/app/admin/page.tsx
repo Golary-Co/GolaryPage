@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { AlertTriangle, Boxes, Receipt, TrendingUp, Wallet } from "lucide-react";
+import { AlertTriangle, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { useAdmin } from "@/context/AdminStore";
 import { formatCOP } from "@/lib/config";
 import { CHANNELS, isLowStock } from "@/lib/admin/types";
@@ -161,10 +161,6 @@ export default function Dashboard() {
           </ul>
         </Card>
       </div>
-
-      <p className="mt-6 flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-        <Boxes className="size-4" /> Los datos actuales son de prueba y se guardan solo en este navegador.
-      </p>
     </>
   );
 }
